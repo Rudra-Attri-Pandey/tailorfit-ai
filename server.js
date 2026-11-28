@@ -32,7 +32,12 @@ app.use((req, res, next) => {
 });
 // Block sensitive files (.db, .env, .git, etc.) — index.html is served via explicit routes below.
 app.use((req, res, next) => {
-  if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(req.path) || req.path.includes('/.git') || /(^|\/)node_modules(\/|$)/.test(req.path)) {
+  if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(req.path)
+      || req.path.includes('/.git')
+      || /(^|\/)node_modules(\/|$)/.test(req.path)
+      || /(^|\/)(server|supabase|db)\.js$/i.test(req.path)
+      || /(^|\/)package(-lock)?\.json$/i.test(req.path)
+      || /(^|\/)vercel\.json$/i.test(req.path)) {
     return res.status(403).send('Forbidden');
   }
   next();
