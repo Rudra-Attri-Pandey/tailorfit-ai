@@ -22,6 +22,14 @@ app.use(helmet());
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false });
 app.use('/api/', apiLimiter);
 app.use(express.json());
+
+// Degraded-mode visibility: every response names the storage tier that served
+// it (X-Storage-Tier: supabase | sqlite-wasm | unavailable), so "sometimes the
+// data disappears" is debuggable in production without guessing.
+app.use((req, res, next) => {
+  res.setHeader('X-Storage-Tier', db.storageTier());
+  next();
+});
 // Block sensitive files (.db, .env, .git, etc.) — index.html is served via explicit routes below.
 app.use((req, res, next) => {
   if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(req.path) || req.path.includes('/.git') || /(^|\/)node_modules(\/|$)/.test(req.path)) {
