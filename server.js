@@ -17,6 +17,13 @@ if (!process.env.JWT_SECRET) {
 }
 
 const app = express();
+
+// API responses may contain user-provided data; prevent HTTP cache retention.
+app.use('/api', (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
 app.use(cors({ origin: (process.env.CORS_ORIGINS || 'http://localhost:3002').split(',') }));
 app.use(helmet());
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false });
