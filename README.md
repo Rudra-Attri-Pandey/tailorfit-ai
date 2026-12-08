@@ -1,6 +1,6 @@
 # 🚀 TailorFit.ai — Real-Time AI Resume ATS Optimizer & Cover Letter Engine
 
-**AI-powered career toolkit that evaluates ATS compatibility, identifies missing keywords, optimizes resumes, and generates tailored cover letters.**
+**AI resume optimizer with ATS scoring, keyword gap analysis, resume tailoring, and personalized cover letter generation.**
 
 [![Vercel Deployment](https://img.shields.io/badge/Vercel-03resumetailortool.vercel.app-brightgreen?style=for-the-badge&logo=vercel)](https://03resumetailortool.vercel.app)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](https://opensource.org/licenses/MIT)
