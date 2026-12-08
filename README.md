@@ -1,5 +1,7 @@
 # 🚀 TailorFit.ai — Real-Time AI Resume ATS Optimizer & Cover Letter Engine
 
+[![CI](https://github.com/Rudra-Attri-Pandey/tailorfit-ai/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Rudra-Attri-Pandey/tailorfit-ai/actions/workflows/ci.yml)
+
 **AI resume optimizer with ATS scoring, keyword gap analysis, resume tailoring, and personalized cover letter generation.**
 
 [![Vercel Deployment](https://img.shields.io/badge/Vercel-03resumetailortool.vercel.app-brightgreen?style=for-the-badge&logo=vercel)](https://03resumetailortool.vercel.app)
