@@ -75,23 +75,16 @@
           </div>
         </header>
 
-        <!-- Base Resume Profile Switcher & Sample Presets Row -->
+        <!-- Base Resume Profile Switcher -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; background: rgba(255,215,0,0.03); border: 1px solid rgba(255,215,0,0.15); padding: 12px 16px; border-radius: 10px;">
           <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
             <span style="font-size: 13px; color: #ffd700; font-weight: 700;">📂 Base Resume Vault:</span>
             <select id="base-profile-select" style="background: #0f172a; color: #f8fafc; border: 1px solid rgba(255,215,0,0.3); padding: 6px 12px; border-radius: 6px; font-size: 12px;">
-              <option value="default">Default Base Profile</option>
-              <option value="swe">💻 Software Engineer Profile</option>
-              <option value="pm">📊 Product Manager Profile</option>
+              <option value="">Select a saved profile</option>
             </select>
             <button id="save-base-profile-btn" class="btn secondary btn-sm" style="font-size: 12px; padding: 4px 10px; border-color: rgba(255,215,0,0.4); color: #ffd700;">💾 Save Current as Base</button>
           </div>
 
-          <div style="display: flex; gap: 8px; align-items: center;">
-            <span style="font-size: 12px; color: #94a3b8;">Preset Demos:</span>
-            <button id="sample-swe-btn" class="btn secondary btn-sm" style="font-size: 11px; padding: 3px 10px;">Software Engineer</button>
-            <button id="sample-pm-btn" class="btn secondary btn-sm" style="font-size: 11px; padding: 3px 10px;">Product Manager</button>
-          </div>
         </div>
 
         <!-- Step 1: Input forms side by side -->
@@ -126,12 +119,12 @@
                 <h3>ATS Match Score</h3>
                 <div class="score-comparison">
                   <div class="score-box original">
-                    <span class="score-num" id="orig-score">0%</span>
+                    <span class="score-num" id="orig-score">—</span>
                     <span class="score-lbl">Original Score</span>
                   </div>
                   <div class="score-arrow">➡️</div>
                   <div class="score-box optimized">
-                    <span class="score-num" id="opt-score">0%</span>
+                    <span class="score-num" id="opt-score">—</span>
                     <span class="score-lbl">Optimized Score</span>
                   </div>
                 </div>
@@ -140,19 +133,19 @@
                 <div style="margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px;">
                   <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
                     <span style="color: #94a3b8;">🔑 Keyword Match</span>
-                    <div id="sub-kw-match" style="font-weight: 700; color: #10b981; font-size: 15px;">92%</div>
+                    <div id="sub-kw-match" style="font-weight: 700; color: #10b981; font-size: 15px;">—</div>
                   </div>
                   <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
                     <span style="color: #94a3b8;">📐 Formatting</span>
-                    <div id="sub-fmt" style="font-weight: 700; color: #3b82f6; font-size: 15px;">96%</div>
+                    <div id="sub-fmt" style="font-weight: 700; color: #3b82f6; font-size: 15px;">—</div>
                   </div>
                   <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
                     <span style="color: #94a3b8;">📊 Metrics %</span>
-                    <div id="sub-metrics" style="font-weight: 700; color: #f59e0b; font-size: 15px;">90%</div>
+                    <div id="sub-metrics" style="font-weight: 700; color: #f59e0b; font-size: 15px;">—</div>
                   </div>
                   <div style="background: rgba(255,255,255,0.03); padding: 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.08);">
                     <span style="color: #94a3b8;">🛠️ Hard Skills</span>
-                    <div id="sub-skills" style="font-weight: 700; color: #ec4899; font-size: 15px;">94%</div>
+                    <div id="sub-skills" style="font-weight: 700; color: #ec4899; font-size: 15px;">—</div>
                   </div>
                 </div>
               </div>

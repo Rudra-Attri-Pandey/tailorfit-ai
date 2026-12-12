@@ -25,7 +25,6 @@
 - **✉️ Automated AI Cover Letter Builder**: Generates persuasive 3-paragraph executive cover letters addressed directly to the hiring manager.
 - **❌ Missing Keyword Extractor**: Highlights high-impact technical terms missing from the candidate's original resume.
 - **📥 Instant Export Options**: Single-click copy for optimized Markdown resume & cover letter + `.txt` file download.
-- **💡 Quick-Start Template Presets**: Built-in 1-click presets for Software Engineers and Product Managers.
 - **🛡️ Serverless Persistent Storage**: Embedded WASM SQLite database with zero-setup JWT authentication.
 
 ---

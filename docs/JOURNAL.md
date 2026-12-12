@@ -18,3 +18,7 @@ Worker: OpenCode agent
 Next worker: T-001 (`npm test`) and T-002 (`/health`) are the cheapest wins.
 T-003 is mechanical but touches the clone URL in two places. Do not commit
 `.env`, `*.db` or logs.
+
+## 2026-12-12 · T-011
+
+Removed prefilled résumé examples and fabricated analysis when the provider fails. Existing user records remain in place.
