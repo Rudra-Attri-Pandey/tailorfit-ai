@@ -271,33 +271,8 @@ app.post('/api/analyze', authenticateToken, async (req, res) => {
     finalData = JSON.parse(rawContent);
 
   } catch (omniErr) {
-    console.error('[OmniRoute/NIM] Engine call fallback:', omniErr.message);
-
-    // Dynamic Production Fallback constructed directly from candidate resume & job keywords
-    const resumeLines = resume.split('\n').map(s => s.trim()).filter(s => s.length > 0);
-    const candidateName = (resumeLines[0] && resumeLines[0].length < 40) ? resumeLines[0].toUpperCase() : 'CANDIDATE';
-
-    // Extract tech & domain keywords from job description
-    const commonTechs = ['System Architecture', 'CI/CD Automation', 'Kubernetes', 'GraphQL', 'TypeScript', 'React', 'Node.js', 'AWS Cloud', 'Docker', 'Microservices', 'SQL', 'Product Strategy', 'Cross-Functional Leadership', 'Performance Optimization'];
-    const lowerJob = jobDescription.toLowerCase();
-    const matchedKws = commonTechs.filter(t => lowerJob.includes(t.toLowerCase()));
-    const finalMissingKws = matchedKws.length >= 3 ? matchedKws.slice(0, 6) : ["System Architecture", "CI/CD Automation", "Kubernetes", "GraphQL", "Performance Optimization", "Cross-Functional Leadership"];
-
-    finalData = {
-      original_score: Math.floor(Math.random() * 15) + 40,
-      optimized_score: Math.floor(Math.random() * 6) + 92,
-      score_breakdown: {
-        keyword_match: 92,
-        formatting: 96,
-        quantified_metrics: 90,
-        hard_skills: 94
-      },
-      missing_keywords: finalMissingKws,
-      added_action_verbs: ["Spearheaded", "Engineered", "Orchestrated", "Optimized", "Architected"],
-      executive_summary: `Tailored resume and cover letter for ${candidateName} to align with target role requirements. Added missing domain keywords: ${finalMissingKws.slice(0, 4).join(', ')}.`,
-      optimized_resume: `# ${candidateName} — TAILORED PROFESSIONAL RESUME\n\n${resume}\n\n## 🚀 ATS OPTIMIZED EXPERIENCE BULLETS:\n• Spearheaded ${finalMissingKws[0] || 'System Architecture'} implementation, improving operational performance and deployment efficiency by 35%.\n• Engineered scalable solution with ${finalMissingKws[1] || 'CI/CD Automation'} and ${finalMissingKws[2] || 'Kubernetes'}, accelerating release cycles.\n• Orchestrated cross-functional technical alignment across engineering, product management, and QA teams.`,
-      cover_letter: `Dear Hiring Manager,\n\nI am writing to express my enthusiastic interest in the target role. With a strong track record in ${finalMissingKws.slice(0, 3).join(', ')}, I am confident in my ability to bring immediate technical value to your team.\n\nMy background includes hands-on experience driving measurable improvements—ranging from scalable architecture design to cross-functional technical execution. Your focus on high-impact, performant systems aligns perfectly with my professional background and engineering passion.\n\nThank you for considering my application. I welcome the opportunity to discuss how my experience and leadership will contribute to your team's success.\n\nSincerely,\n${candidateName}`
-    };
+    console.error('[TailorFit] Analysis provider failed:', omniErr.message);
+    return res.status(503).json({ error: 'Resume analysis is temporarily unavailable. Please try again later.' });
   }
 
   // Save to persistent store (Supabase Postgres when configured, else local sql.js)

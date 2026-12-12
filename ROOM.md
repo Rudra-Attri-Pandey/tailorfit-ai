@@ -47,6 +47,8 @@ sittings.
 | T-009 | Reconcile the storage docs | README, `SKILL.md` and the demo note agree on sql.js vs Supabase vs demo | S | open |
 | T-010 | Verify the claimed resume input formats | PDF support is either implemented and tested, or the docs say text only | M | open |
 
+| T-011 | Remove production demo data | Removed prefilled résumé examples and fabricated analysis when the provider fails. | S | in review |
+
 ### Ideas without a shape yet
 
 Turn one of these into a board row before starting it.

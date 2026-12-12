@@ -39,8 +39,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const baseProfileSelect = document.getElementById('base-profile-select');
   const saveBaseProfileBtn = document.getElementById('save-base-profile-btn');
 
-  const sampleSweBtn = document.getElementById('sample-swe-btn');
-  const samplePmBtn = document.getElementById('sample-pm-btn');
 
   const tabBtnResume = document.getElementById('tab-btn-resume');
   const tabBtnCover = document.getElementById('tab-btn-cover');
@@ -75,44 +73,6 @@ document.addEventListener('DOMContentLoaded', () => {
   let savedSnippets = JSON.parse(localStorage.getItem('tailorfit_snippets') || '[]');
   let savedBaseProfiles = JSON.parse(localStorage.getItem('tailorfit_base_profiles') || '{}');
 
-  // Default Preset Profiles
-  const SAMPLE_SWE = `# ALEX RIVERA
-Full-Stack Software Engineer | San Francisco, CA | alex@example.com
-
-## PROFESSIONAL SUMMARY
-Results-driven Full-Stack Engineer with 5+ years of experience designing scalable microservices, REST APIs, and React web applications serving 1M+ active users.
-
-## EXPERIENCE
-**Senior Software Engineer** — CloudScale Solutions (2021 – Present)
-• Spearheaded migration of legacy monolith to Node.js microservices, reducing p99 API latency by 42%.
-• Architected PostgreSQL database schemas and optimized indexing, boosting query throughput by 3x.
-• Led team of 6 engineers implementing CI/CD pipelines via GitHub Actions and Docker.
-
-## SKILLS
-TypeScript, React, Node.js, Python, PostgreSQL, Docker, AWS, GraphQL, Jest, CI/CD`;
-
-  const SAMPLE_PM = `# SARAH CHEN
-Senior Product Manager | New York, NY | sarah@example.com
-
-## PROFESSIONAL SUMMARY
-Data-oriented Senior Product Manager with 6+ years driving B2B SaaS growth, user onboarding conversion, and core feature roadmaps.
-
-## EXPERIENCE
-**Lead Product Manager** — GrowthPulse Tech (2020 – Present)
-• Owned core user onboarding roadmap, increasing 30-day user retention rate from 24% to 41%.
-• Executed A/B experiments on pricing page flow, generating +$1.2M in annual recurring revenue (ARR).
-• Partnered with engineering and UX teams using Agile/Scrum to deliver 14 high-impact feature releases.
-
-## SKILLS
-Product Strategy, A/B Testing, User Research, SQL, Mixpanel, Jira, Agile/Scrum, Roadmap Prioritization`;
-
-  // Pre-fill default inputs
-  if (!resumeInput.value) resumeInput.value = SAMPLE_SWE;
-
-  // Preset Handlers
-  sampleSweBtn.addEventListener('click', () => { resumeInput.value = SAMPLE_SWE; });
-  samplePmBtn.addEventListener('click', () => { resumeInput.value = SAMPLE_PM; });
-
   // Navigation View Handlers
   function hideAllViews() {
     viewDashboard.classList.add('hidden');
@@ -145,9 +105,7 @@ Product Strategy, A/B Testing, User Research, SQL, Mixpanel, Jira, Agile/Scrum, 
   // Base Profile Selector Handler
   baseProfileSelect.addEventListener('change', (e) => {
     const val = e.target.value;
-    if (val === 'swe') resumeInput.value = SAMPLE_SWE;
-    else if (val === 'pm') resumeInput.value = SAMPLE_PM;
-    else if (savedBaseProfiles[val]) resumeInput.value = savedBaseProfiles[val];
+    if (savedBaseProfiles[val]) resumeInput.value = savedBaseProfiles[val];
   });
 
   saveBaseProfileBtn.addEventListener('click', () => {
@@ -379,12 +337,12 @@ Product Strategy, A/B Testing, User Research, SQL, Mixpanel, Jira, Agile/Scrum, 
 
       if (data && (typeof data.optimized_score !== 'undefined' || data.optimized_resume)) {
         resultsPanel.classList.remove('hidden');
-        origScoreEl.textContent = `${data.original_score ?? 58}%`;
-        optScoreEl.textContent = `${data.optimized_score ?? 95}%`;
+        origScoreEl.textContent = (Number.isFinite(data.original_score) ? data.original_score + '%' : '—');
+        optScoreEl.textContent = (Number.isFinite(data.optimized_score) ? data.optimized_score + '%' : '—');
 
         outputResumeEl.value = data.optimized_resume || '';
-        outputCoverEl.value = data.cover_letter || 'Tailored Cover Letter generated successfully.';
-        execSummaryEl.textContent = `⚡ Key Insight: ${data.executive_summary || 'Resume rewritten to match primary job requirements.'}`;
+        outputCoverEl.value = data.cover_letter || '';
+        execSummaryEl.textContent = `⚡ Key Insight: ${data.executive_summary || ''}`;
 
         const breakdown = data.score_breakdown || {};
         const setSub = (id, val) => {
