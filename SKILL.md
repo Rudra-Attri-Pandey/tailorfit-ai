@@ -22,6 +22,16 @@ npm run dev
 # Live app: https://03resumetailortool.vercel.app
 ```
 
+`JWT_SECRET` must be set or the server refuses to start. Without
+`OMNIROUTE_API_KEY`, auth and history work while `/api/analyze` returns 503.
+
+## Verify
+```bash
+node --test test/api.test.cjs
+```
+
+The test boots the app on a random port and needs no network or AI keys.
+
 ## Input/Output
 - **Input:** Resume (PDF/text) + Job description (text/URL)
 - **Output:** ATS score, missing keywords, optimized resume, tailored cover letter
