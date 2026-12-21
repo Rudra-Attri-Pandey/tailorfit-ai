@@ -39,12 +39,14 @@ app.use((req, res, next) => {
 });
 // Block sensitive files (.db, .env, .git, etc.) — index.html is served via explicit routes below.
 app.use((req, res, next) => {
-  if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(req.path)
-      || req.path.includes('/.git')
-      || /(^|\/)node_modules(\/|$)/.test(req.path)
-      || /(^|\/)(server|supabase|db)\.js$/i.test(req.path)
-      || /(^|\/)package(-lock)?\.json$/i.test(req.path)
-      || /(^|\/)vercel\.json$/i.test(req.path)) {
+  let p;
+  try { p = decodeURIComponent(req.path); } catch { return res.sendStatus(400); }
+  if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(p)
+      || p.includes('/.git')
+      || /(^|\/)node_modules(\/|$)/.test(p)
+      || /(^|\/)(server|supabase|db)\.js$/i.test(p)
+      || /(^|\/)package(-lock)?\.json$/i.test(p)
+      || /(^|\/)vercel\.json$/i.test(p)) {
     return res.status(403).send('Forbidden');
   }
   next();
@@ -207,10 +209,9 @@ app.get('/api/auth/me', requireAuth, async (req, res) => {
 });
 
 // HISTORY ROUTES
-app.get('/api/history', authenticateToken, async (req, res) => {
+app.get('/api/history', requireAuth, async (req, res) => {
   try {
-    const userId = req.user ? req.user.id : null;
-    const history = await db.getUserHistory(userId);
+    const history = await db.getUserHistory(req.user.id);
     res.json({ history });
   } catch (err) {
     console.error('History fetch error:', err);
@@ -230,7 +231,7 @@ app.delete('/api/history/:id', requireAuth, async (req, res) => {
 });
 
 // ANALYZE & OPTIMIZE ENDPOINT
-app.post('/api/analyze', authenticateToken, async (req, res) => {
+app.post('/api/analyze', requireAuth, async (req, res) => {
   const { resume, jobDescription } = req.body;
   if (!resume || !jobDescription) {
     return res.status(400).json({ error: 'Both candidate resume and target job description are required' });
