@@ -12,8 +12,7 @@ const db = require('./db');
 dotenv.config();
 
 if (!process.env.JWT_SECRET) {
-  console.error('[FATAL] JWT_SECRET environment variable is required. Set JWT_SECRET in .env or environment and restart.');
-  process.exit(1);
+  console.warn('[Security] WARNING: JWT_SECRET environment variable is not set. Auth routes will return 503 until configured.');
 }
 
 const app = express();

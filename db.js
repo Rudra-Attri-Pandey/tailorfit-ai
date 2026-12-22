@@ -258,7 +258,7 @@ module.exports = {
     if (sbConfigured()) {
       const row = await sbGet(T_ANALYSES, id);
       if (!row) return;
-      if (userId && row.user_id && row.user_id !== userId) return;
+      if (userId && (!row.user_id || row.user_id !== userId)) return;
       await sbDelete(T_ANALYSES, id);
       return;
     }

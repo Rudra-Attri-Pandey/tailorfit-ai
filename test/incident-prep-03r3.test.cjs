@@ -3,6 +3,10 @@ const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const path = require('node:path');
 const fs = require('node:fs');
+const os = require('node:os');
+
+// Isolate test databases to the OS temp dir — never write to repo root
+process.env.DATABASE_PATH = path.join(os.tmpdir(), 'tailorfit-ai-incident-prep-03r3-test.db');
 
 // ============================================================
 // TailorFit AI — Incident Prep Regression Tests
@@ -65,7 +69,8 @@ test('TailorFit: URL-encoded static guard blocks sensitive files', async () => {
     const base = 'http://127.0.0.1:' + server.address().port;
 
     const encodedPaths = [
-      '/%2eserver.js',
+      '/%73erver.js',      // URL-encoded server.js
+      '/%2eserver.js',     // decodes to /.server.js (nonexistent)
       '/%2esupabase.js',
       '/%2edb.js',
       '/%2eenv',
