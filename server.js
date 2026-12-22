@@ -50,25 +50,31 @@ app.use((req, res, next) => {
   }
   next();
 });
-app.use(express.static(__dirname, { dotfiles: 'deny', index: false }));
+// Public asset allowlist — only explicitly named frontend assets are served.
+// Everything else (server.js, db.js, .env, .git, AGENTS.md, test/, docs/, vercel.json, etc.) is blocked by default.
+const PUBLIC_ASSETS = new Set(['index.html', 'styles.css', 'app.js', 'logo.svg']);
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
-});
+function servePublicAsset(fileName, contentType) {
+  return (_req, res) => {
+    res.setHeader('Content-Type', contentType);
+    res.sendFile(path.join(__dirname, fileName));
+  };
+}
 
-app.get('/styles.css', (req, res) => {
-  res.setHeader('Content-Type', 'text/css');
-  res.sendFile(path.join(__dirname, 'styles.css'));
-});
+app.get('/', servePublicAsset('index.html', 'text/html'));
+app.get('/styles.css', servePublicAsset('styles.css', 'text/css'));
+app.get('/app.js', servePublicAsset('app.js', 'application/javascript'));
+app.get('/logo.svg', servePublicAsset('logo.svg', 'image/svg+xml'));
 
-app.get('/app.js', (req, res) => {
-  res.setHeader('Content-Type', 'application/javascript');
-  res.sendFile(path.join(__dirname, 'app.js'));
-});
-
-app.get('/logo.svg', (req, res) => {
-  res.setHeader('Content-Type', 'image/svg+xml');
-  res.sendFile(path.join(__dirname, 'logo.svg'));
+// Explicitly block internal docs, test artifacts, config, and server files.
+const BLOCKED_PREFIXES = ['/AGENTS.md', '/ROOM.md', '/SKILL.md', '/CLAUDE.md', '/GEMINI.md', '/llms.txt', '/README.md', '/test/', '/docs/'];
+const BLOCKED_FILES = ['/package.json', '/package-lock.json', '/vercel.json', '/server.js', '/db.js', '/supabase.js', '/.env', '/.npmrc'];
+app.use((req, res, next) => {
+  const p = req.path;
+  if (BLOCKED_PREFIXES.some(prefix => p.startsWith(prefix)) || BLOCKED_FILES.includes(p)) {
+    return res.status(404).send('Not found');
+  }
+  next();
 });
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -95,6 +101,7 @@ function authenticateToken(req, res, next) {
 }
 
 function requireAuth(req, res, next) {
+  if (!JWT_SECRET) return res.status(503).json({ error: 'Authentication service is not configured (missing JWT_SECRET)' });
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
   if (!token) return res.status(401).json({ error: 'Authentication token required' });
@@ -148,6 +155,7 @@ DO NOT wrap in markdown codeblocks. Return raw valid JSON only.
 
 // AUTH ROUTES
 app.post('/api/auth/register', async (req, res) => {
+  if (!JWT_SECRET) return res.status(503).json({ error: 'Authentication service is not configured (missing JWT_SECRET)' });
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
@@ -172,6 +180,7 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  if (!JWT_SECRET) return res.status(503).json({ error: 'Authentication service is not configured (missing JWT_SECRET)' });
   try {
     const { email, password } = req.body;
     if (!email || !password) {

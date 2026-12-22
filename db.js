@@ -255,6 +255,7 @@ module.exports = {
   },
 
   async deleteAnalysis(id, userId) {
+    if (!userId) return true;
     if (sbConfigured()) {
       const row = await sbGet(T_ANALYSES, id);
       if (!row) return;
