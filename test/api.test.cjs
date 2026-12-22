@@ -21,15 +21,20 @@ test('HTTP validation and application startup', async () => {
     const unauthenticated = await fetch(base + '/api/auth/me');
     assert.equal(unauthenticated.status, 401);
 
-    const unavailable = await fetch(base + '/api/analyze', {
+    // /api/analyze requires auth before AI config check (401 unauth, 403 invalid token, 503 when no key + valid token)
+    const analyzeNoAuth = await fetch(base + '/api/analyze', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ resume: 'Sample developer', jobDescription: 'Sample job' })
     });
-    assert.equal(unavailable.status, 503);
-    const body = await unavailable.json();
-    assert.match(body.error, /not configured/i);
-    assert.deepEqual(Object.keys(body), ['error']);
+    assert.equal(analyzeNoAuth.status, 401);
+
+    const analyzeInvalidToken = await fetch(base + '/api/analyze', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer invalid-token' },
+      body: JSON.stringify({ resume: 'Sample developer', jobDescription: 'Sample job' })
+    });
+    assert.equal(analyzeInvalidToken.status, 403);
 
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
 });
