@@ -230,7 +230,8 @@ app.get('/api/history', requireAuth, async (req, res) => {
 app.delete('/api/history/:id', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    await db.deleteAnalysis(id, req.user.id);
+    const deleted = await db.deleteAnalysis(id, req.user.id);
+    if (!deleted) return res.status(404).json({ error: 'Saved resume not found' });
     res.json({ success: true, message: 'Saved resume deleted' });
   } catch (err) {
     console.error('Delete error:', err);
