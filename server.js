@@ -1,3 +1,4 @@
+const firebaseAuth = require('./firebase-auth');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -11,9 +12,8 @@ const db = require('./db');
 
 dotenv.config();
 
-if (!process.env.JWT_SECRET) {
-  console.error('[FATAL] JWT_SECRET environment variable is required. Set JWT_SECRET in .env or environment and restart.');
-  process.exit(1);
+if (!firebaseAuth.enabled && !process.env.JWT_SECRET) {
+  console.warn('[Security] WARNING: JWT_SECRET environment variable is not set. Auth routes will return 503 until configured.');
 }
 
 const app = express();
@@ -37,38 +37,67 @@ app.use((req, res, next) => {
   res.setHeader('X-Storage-Tier', db.storageTier());
   next();
 });
-// Block sensitive files (.db, .env, .git, etc.) — index.html is served via explicit routes below.
+// SECURITY: Decode (up to 3 passes) + lowercase before blocking private files
+// and enforcing explicit public asset allowlist. Runs BEFORE firebaseAuth.install
+// so private source/config/schema/doc files always return 404 (never 401/303).
+const BLOCKED_PREFIXES = ['/agents.md', '/room.md', '/skill.md', '/claude.md', '/gemini.md', '/llms.txt', '/readme.md', '/test/', '/docs/'];
+const BLOCKED_FILES = ['/package.json', '/package-lock.json', '/vercel.json', '/server.js', '/db.js', '/supabase.js', '/firebase-auth.js', '/firebase-token.js', '/account-schema.sql', '/firebase-auth-rollout.md', '/.env', '/.npmrc'];
+const PUBLIC_AUTH_SKIP = new Set(['/health', '/api/health', '/styles.css', '/app.js', '/logo.svg', '/logo.jpg', '/logo.png', '/favicon.ico']);
+const PUBLIC_ASSETS = new Set(['index.html', 'styles.css', 'app.js', 'logo.svg']);
+function decodeAndLowerPath(rawPath) {
+  let p = rawPath;
+  for (let i = 0; i < 3; i++) {
+    let decoded;
+    try { decoded = decodeURIComponent(p); } catch { return null; }
+    if (decoded === p) break;
+    p = decoded;
+  }
+  return p.toLowerCase();
+}
 app.use((req, res, next) => {
-  if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(req.path)
-      || req.path.includes('/.git')
-      || /(^|\/)node_modules(\/|$)/.test(req.path)
-      || /(^|\/)(server|supabase|db)\.js$/i.test(req.path)
-      || /(^|\/)package(-lock)?\.json$/i.test(req.path)
-      || /(^|\/)vercel\.json$/i.test(req.path)) {
-    return res.status(403).send('Forbidden');
+  const lower = decodeAndLowerPath(req.path);
+  if (lower === null) return res.sendStatus(400);
+  if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(lower)
+      || lower.includes('/.git')
+      || /(^|\/)node_modules(\/|$)/.test(lower)
+      || /(^|\/)(server|supabase|db|firebase-auth|firebase-token)\.js$/i.test(lower)
+      || /(^|\/)(account-schema\.sql|firebase-auth-rollout\.md)$/i.test(lower)
+      || /(^|\/)package(-lock)?\.json$/i.test(lower)
+      || /(^|\/)vercel\.json$/i.test(lower)
+      || BLOCKED_PREFIXES.some(prefix => lower.startsWith(prefix))
+      || BLOCKED_FILES.includes(lower)) {
+    return res.status(404).send('Not found');
   }
   next();
 });
-app.use(express.static(__dirname, { dotfiles: 'deny', index: false }));
 
-app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+firebaseAuth.install(app, {
+  requireAccount: req => {
+    const lower = decodeAndLowerPath(req.path);
+    if (lower === null) return true;
+    if (lower === '/auth' || (lower.startsWith('/auth/') && !lower.includes('..'))) return false;
+    return !PUBLIC_AUTH_SKIP.has(lower);
+  },
+  storageReady: require('./supabase').storageReady,
 });
+app.use('/auth', (_req, res) => res.status(404).json({ error: 'Not found' }));
+app.use('/api/auth', (req, res, next) => (
+  firebaseAuth.enabled && req.method === 'POST'
+    ? res.status(410).json({ error: 'Use Google sign-in instead.' })
+    : next()
+));
 
-app.get('/styles.css', (req, res) => {
-  res.setHeader('Content-Type', 'text/css');
-  res.sendFile(path.join(__dirname, 'styles.css'));
-});
+function servePublicAsset(fileName, contentType) {
+  return (_req, res) => {
+    res.setHeader('Content-Type', contentType);
+    res.sendFile(path.join(__dirname, fileName));
+  };
+}
 
-app.get('/app.js', (req, res) => {
-  res.setHeader('Content-Type', 'application/javascript');
-  res.sendFile(path.join(__dirname, 'app.js'));
-});
-
-app.get('/logo.svg', (req, res) => {
-  res.setHeader('Content-Type', 'image/svg+xml');
-  res.sendFile(path.join(__dirname, 'logo.svg'));
-});
+app.get('/', servePublicAsset('index.html', 'text/html'));
+app.get('/styles.css', servePublicAsset('styles.css', 'text/css'));
+app.get('/app.js', servePublicAsset('app.js', 'application/javascript'));
+app.get('/logo.svg', servePublicAsset('logo.svg', 'image/svg+xml'));
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const PORT = process.env.PORT || 3002;
@@ -83,6 +112,7 @@ app.use(async (req, res, next) => {
 });
 
 function authenticateToken(req, res, next) {
+  if (firebaseAuth.enabled) return req.user ? next() : res.status(401).json({ error: 'Sign in with Google to continue.' });
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
   if (!token) return next();
@@ -94,6 +124,8 @@ function authenticateToken(req, res, next) {
 }
 
 function requireAuth(req, res, next) {
+  if (firebaseAuth.enabled) return req.user ? next() : res.status(401).json({ error: 'Sign in with Google to continue.' });
+  if (!JWT_SECRET) return res.status(503).json({ error: 'Authentication service is not configured (missing JWT_SECRET)' });
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
   if (!token) return res.status(401).json({ error: 'Authentication token required' });
@@ -147,6 +179,7 @@ DO NOT wrap in markdown codeblocks. Return raw valid JSON only.
 
 // AUTH ROUTES
 app.post('/api/auth/register', async (req, res) => {
+  if (!JWT_SECRET) return res.status(503).json({ error: 'Authentication service is not configured (missing JWT_SECRET)' });
   try {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
@@ -171,6 +204,7 @@ app.post('/api/auth/register', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  if (!JWT_SECRET) return res.status(503).json({ error: 'Authentication service is not configured (missing JWT_SECRET)' });
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -197,7 +231,7 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/auth/me', requireAuth, async (req, res) => {
   try {
-    const user = await db.findUserById(req.user.id);
+    const user = firebaseAuth.enabled ? req.user : await db.findUserById(req.user.id);
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json({ user });
   } catch (err) {
@@ -207,10 +241,9 @@ app.get('/api/auth/me', requireAuth, async (req, res) => {
 });
 
 // HISTORY ROUTES
-app.get('/api/history', authenticateToken, async (req, res) => {
+app.get('/api/history', requireAuth, async (req, res) => {
   try {
-    const userId = req.user ? req.user.id : null;
-    const history = await db.getUserHistory(userId);
+    const history = await db.getUserHistory(req.user.id);
     res.json({ history });
   } catch (err) {
     console.error('History fetch error:', err);
@@ -221,7 +254,8 @@ app.get('/api/history', authenticateToken, async (req, res) => {
 app.delete('/api/history/:id', requireAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    await db.deleteAnalysis(id, req.user.id);
+    const deleted = await db.deleteAnalysis(id, req.user.id);
+    if (!deleted) return res.status(404).json({ error: 'Saved resume not found' });
     res.json({ success: true, message: 'Saved resume deleted' });
   } catch (err) {
     console.error('Delete error:', err);
@@ -230,7 +264,7 @@ app.delete('/api/history/:id', requireAuth, async (req, res) => {
 });
 
 // ANALYZE & OPTIMIZE ENDPOINT
-app.post('/api/analyze', authenticateToken, async (req, res) => {
+app.post('/api/analyze', requireAuth, async (req, res) => {
   const { resume, jobDescription } = req.body;
   if (!resume || !jobDescription) {
     return res.status(400).json({ error: 'Both candidate resume and target job description are required' });

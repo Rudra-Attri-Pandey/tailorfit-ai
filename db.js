@@ -255,22 +255,24 @@ module.exports = {
   },
 
   async deleteAnalysis(id, userId) {
+    if (!userId) return false;
     if (sbConfigured()) {
       const row = await sbGet(T_ANALYSES, id);
-      if (!row) return;
-      if (userId && row.user_id && row.user_id !== userId) return;
+      if (!row) return false;
+      if (!row.user_id || row.user_id !== userId) return false;
       await sbDelete(T_ANALYSES, id);
-      return;
+      return true;
     }
 
-    if (!db) return;
+    if (!db) return false;
     try {
-      if (userId) {
-        db.run('DELETE FROM resume_analyses WHERE id = ? AND user_id = ?', [id, userId]);
-      } else {
-        db.run('DELETE FROM resume_analyses WHERE id = ?', [id]);
-      }
+      const existing = getOne('SELECT id FROM resume_analyses WHERE id = ? AND user_id = ?', [id, userId]);
+      if (!existing) return false;
+      db.run('DELETE FROM resume_analyses WHERE id = ? AND user_id = ?', [id, userId]);
       saveDb();
-    } catch (e) {}
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 };

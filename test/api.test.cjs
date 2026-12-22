@@ -1,6 +1,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
+const path = require('node:path');
+const fs = require('node:fs');
+const os = require('node:os');
+
+const TEST_DB_PATH = path.join(os.tmpdir(), 'tailorfit-ai-api-test.db');
+process.env.DATABASE_PATH = TEST_DB_PATH;
+
 process.env.NODE_ENV = 'production';
 process.env.JWT_SECRET = 'local-test-only-not-a-production-secret';
 process.env.ADMIN_PASSWORD = 'local-test-only';
@@ -21,15 +28,25 @@ test('HTTP validation and application startup', async () => {
     const unauthenticated = await fetch(base + '/api/auth/me');
     assert.equal(unauthenticated.status, 401);
 
-    const unavailable = await fetch(base + '/api/analyze', {
+    // /api/analyze requires auth before AI config check (401 unauth, 403 invalid token, 503 when no key + valid token)
+    const analyzeNoAuth = await fetch(base + '/api/analyze', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ resume: 'Sample developer', jobDescription: 'Sample job' })
     });
-    assert.equal(unavailable.status, 503);
-    const body = await unavailable.json();
-    assert.match(body.error, /not configured/i);
-    assert.deepEqual(Object.keys(body), ['error']);
+    assert.equal(analyzeNoAuth.status, 401);
+
+    const analyzeInvalidToken = await fetch(base + '/api/analyze', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: 'Bearer invalid-token' },
+      body: JSON.stringify({ resume: 'Sample developer', jobDescription: 'Sample job' })
+    });
+    assert.equal(analyzeInvalidToken.status, 403);
 
   } finally { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
+});
+
+// Cleanup temp DB
+process.on('exit', () => {
+  try { fs.rmSync(TEST_DB_PATH, { force: true }); } catch {}
 });
