@@ -8,9 +8,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <style>body:has(#vr-account:not([hidden])) #local-storage-note { display: none !important; }</style>
 </head>
 <body>
-  <div style="background:#fff8e1;color:#5d4037;font-size:12px;padding:6px 12px;display:flex;justify-content:center;align-items:center;gap:8px;border-bottom:1px solid #ffe0b2;text-align:center;" role="note"><span>Demo mode — your data lives in temporary storage and resets when the server restarts or redeploys.</span><button type="button" aria-label="Dismiss" onclick="this.parentElement.style.display='none'" style="background:none;border:none;cursor:pointer;font-size:14px;line-height:1;color:inherit;">×</button></div>
+  <div id="local-storage-note" style="background:#fff8e1;color:#5d4037;font-size:12px;padding:6px 12px;display:flex;justify-content:center;align-items:center;gap:8px;border-bottom:1px solid #ffe0b2;text-align:center;" role="note"><span>Local-only or temporary storage may reset after a server restart or redeploy.</span><button type="button" aria-label="Dismiss" onclick="this.parentElement.style.display='none'" style="background:none;border:none;cursor:pointer;font-size:14px;line-height:1;color:inherit;">×</button></div>
   <div class="app-container">
     <!-- Sidebar Navigation -->
     <aside class="sidebar">
@@ -73,7 +74,7 @@
             </a>
             <div class="status-badge live" id="ai-status-badge">NVIDIA Nemotron ATS Engine</div>
           </div>
-        </header>
+        <div id="vr-account" hidden><span role="status"></span> <button type="button" class="btn secondary">Sign out</button></div></header>
 
         <!-- Base Resume Profile Switcher -->
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; background: rgba(255,215,0,0.03); border: 1px solid rgba(255,215,0,0.15); padding: 12px 16px; border-radius: 10px;">
@@ -278,5 +279,6 @@
   </div>
 
   <script src="app.js"></script>
+<script src="/auth/account.js" defer></script>
 </body>
 </html>

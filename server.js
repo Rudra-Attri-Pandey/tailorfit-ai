@@ -1,3 +1,4 @@
+const firebaseAuth = require('./firebase-auth');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -11,7 +12,7 @@ const db = require('./db');
 
 dotenv.config();
 
-if (!process.env.JWT_SECRET) {
+if (!firebaseAuth.enabled && !process.env.JWT_SECRET) {
   console.warn('[Security] WARNING: JWT_SECRET environment variable is not set. Auth routes will return 503 until configured.');
 }
 
@@ -36,23 +37,55 @@ app.use((req, res, next) => {
   res.setHeader('X-Storage-Tier', db.storageTier());
   next();
 });
-// Block sensitive files (.db, .env, .git, etc.) — index.html is served via explicit routes below.
+// SECURITY: Decode (up to 3 passes) + lowercase before blocking private files
+// and enforcing explicit public asset allowlist. Runs BEFORE firebaseAuth.install
+// so private source/config/schema/doc files always return 404 (never 401/303).
+const BLOCKED_PREFIXES = ['/agents.md', '/room.md', '/skill.md', '/claude.md', '/gemini.md', '/llms.txt', '/readme.md', '/test/', '/docs/'];
+const BLOCKED_FILES = ['/package.json', '/package-lock.json', '/vercel.json', '/server.js', '/db.js', '/supabase.js', '/firebase-auth.js', '/firebase-token.js', '/account-schema.sql', '/firebase-auth-rollout.md', '/.env', '/.npmrc'];
+const PUBLIC_AUTH_SKIP = new Set(['/health', '/api/health', '/styles.css', '/app.js', '/logo.svg', '/logo.jpg', '/logo.png', '/favicon.ico']);
+const PUBLIC_ASSETS = new Set(['index.html', 'styles.css', 'app.js', 'logo.svg']);
+function decodeAndLowerPath(rawPath) {
+  let p = rawPath;
+  for (let i = 0; i < 3; i++) {
+    let decoded;
+    try { decoded = decodeURIComponent(p); } catch { return null; }
+    if (decoded === p) break;
+    p = decoded;
+  }
+  return p.toLowerCase();
+}
 app.use((req, res, next) => {
-  let p;
-  try { p = decodeURIComponent(req.path); } catch { return res.sendStatus(400); }
-  if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(p)
-      || p.includes('/.git')
-      || /(^|\/)node_modules(\/|$)/.test(p)
-      || /(^|\/)(server|supabase|db)\.js$/i.test(p)
-      || /(^|\/)package(-lock)?\.json$/i.test(p)
-      || /(^|\/)vercel\.json$/i.test(p)) {
-    return res.status(403).send('Forbidden');
+  const lower = decodeAndLowerPath(req.path);
+  if (lower === null) return res.sendStatus(400);
+  if (/\.(db|db-journal|sqlite|sqlite-journal|env)$/i.test(lower)
+      || lower.includes('/.git')
+      || /(^|\/)node_modules(\/|$)/.test(lower)
+      || /(^|\/)(server|supabase|db|firebase-auth|firebase-token)\.js$/i.test(lower)
+      || /(^|\/)(account-schema\.sql|firebase-auth-rollout\.md)$/i.test(lower)
+      || /(^|\/)package(-lock)?\.json$/i.test(lower)
+      || /(^|\/)vercel\.json$/i.test(lower)
+      || BLOCKED_PREFIXES.some(prefix => lower.startsWith(prefix))
+      || BLOCKED_FILES.includes(lower)) {
+    return res.status(404).send('Not found');
   }
   next();
 });
-// Public asset allowlist — only explicitly named frontend assets are served.
-// Everything else (server.js, db.js, .env, .git, AGENTS.md, test/, docs/, vercel.json, etc.) is blocked by default.
-const PUBLIC_ASSETS = new Set(['index.html', 'styles.css', 'app.js', 'logo.svg']);
+
+firebaseAuth.install(app, {
+  requireAccount: req => {
+    const lower = decodeAndLowerPath(req.path);
+    if (lower === null) return true;
+    if (lower === '/auth' || (lower.startsWith('/auth/') && !lower.includes('..'))) return false;
+    return !PUBLIC_AUTH_SKIP.has(lower);
+  },
+  storageReady: require('./supabase').storageReady,
+});
+app.use('/auth', (_req, res) => res.status(404).json({ error: 'Not found' }));
+app.use('/api/auth', (req, res, next) => (
+  firebaseAuth.enabled && req.method === 'POST'
+    ? res.status(410).json({ error: 'Use Google sign-in instead.' })
+    : next()
+));
 
 function servePublicAsset(fileName, contentType) {
   return (_req, res) => {
@@ -65,17 +98,6 @@ app.get('/', servePublicAsset('index.html', 'text/html'));
 app.get('/styles.css', servePublicAsset('styles.css', 'text/css'));
 app.get('/app.js', servePublicAsset('app.js', 'application/javascript'));
 app.get('/logo.svg', servePublicAsset('logo.svg', 'image/svg+xml'));
-
-// Explicitly block internal docs, test artifacts, config, and server files.
-const BLOCKED_PREFIXES = ['/AGENTS.md', '/ROOM.md', '/SKILL.md', '/CLAUDE.md', '/GEMINI.md', '/llms.txt', '/README.md', '/test/', '/docs/'];
-const BLOCKED_FILES = ['/package.json', '/package-lock.json', '/vercel.json', '/server.js', '/db.js', '/supabase.js', '/.env', '/.npmrc'];
-app.use((req, res, next) => {
-  const p = req.path;
-  if (BLOCKED_PREFIXES.some(prefix => p.startsWith(prefix)) || BLOCKED_FILES.includes(p)) {
-    return res.status(404).send('Not found');
-  }
-  next();
-});
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const PORT = process.env.PORT || 3002;
@@ -90,6 +112,7 @@ app.use(async (req, res, next) => {
 });
 
 function authenticateToken(req, res, next) {
+  if (firebaseAuth.enabled) return req.user ? next() : res.status(401).json({ error: 'Sign in with Google to continue.' });
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
   if (!token) return next();
@@ -101,6 +124,7 @@ function authenticateToken(req, res, next) {
 }
 
 function requireAuth(req, res, next) {
+  if (firebaseAuth.enabled) return req.user ? next() : res.status(401).json({ error: 'Sign in with Google to continue.' });
   if (!JWT_SECRET) return res.status(503).json({ error: 'Authentication service is not configured (missing JWT_SECRET)' });
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1];
@@ -207,7 +231,7 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.get('/api/auth/me', requireAuth, async (req, res) => {
   try {
-    const user = await db.findUserById(req.user.id);
+    const user = firebaseAuth.enabled ? req.user : await db.findUserById(req.user.id);
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json({ user });
   } catch (err) {
