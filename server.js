@@ -106,13 +106,15 @@ function requireAuth(req, res, next) {
 }
 
 const AI_ENABLED = Boolean(process.env.OMNIROUTE_API_KEY);
-if (!AI_ENABLED) {
+let omniRouteClient = null;
+if (AI_ENABLED) {
+  omniRouteClient = new OpenAI({
+    baseURL: process.env.OMNIROUTE_GATEWAY_URL || 'https://integrate.api.nvidia.com/v1',
+    apiKey: process.env.OMNIROUTE_API_KEY || ''
+  });
+} else {
   console.warn('[WARN] OMNIROUTE_API_KEY not set — AI_ENABLED=false, /api/analyze will return 503.');
 }
-const omniRouteClient = new OpenAI({
-  baseURL: process.env.OMNIROUTE_GATEWAY_URL || 'https://integrate.api.nvidia.com/v1',
-  apiKey: process.env.OMNIROUTE_API_KEY || ''
-});
 
 const SYSTEM_PROMPT = `
 You are an elite ATS (Applicant Tracking System) Specialist, Hiring Manager, and Senior Resume Coach.
